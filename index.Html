@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reserva de Salas de Vídeo</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    color: #333;
+  }
+  h1 {
+    margin-bottom: 1rem;
+  }
+  .container {
+    max-width: 780px;
+    width: 100%;
+    background: #fff;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 0.75rem 1rem;
+    text-align: center;
+    user-select: none;
+    vertical-align: middle;
+    position: relative;
+  }
+  th {
+    background-color: #004a99;
+    color: white;
+  }
+  td.livre {
+    background-color: #d4edda;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  td.livre:hover {
+    background-color: #a2d5a1;
+  }
+  td.reservado {
+    background-color: #f8d7da;
+    color: #721c24;
+    cursor: default;
+    font-weight: 600;
+  }
+  td.reservado button.cancelar-btn {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    background-color: #dc3545;
+    border: none;
+    color: white;
+    padding: 2px 6px;
+    font-size: 0.75rem;
+    border-radius: 3px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  td.reservado:hover button.cancelar-btn,
+  td.reservado:focus-within button.cancelar-btn {
+    opacity: 1;
+  }
+  @media (hover: none) and (pointer: coarse) {
+    td.reservado button.cancelar-btn {
+      opacity: 1;
+      position: static;
+      margin-top: 6px;
+      display: inline-block;
+    }
+  }
+  select, button, input {
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+    margin-top: 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+  }
+  label {
+    display: block;
+    margin-top: 1rem;
+    font-weight: 600;
+  }
+  button {
+    background-color: #004a99;
+    color: white;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    margin-top: 1rem;
+    border-radius: 5px;
+  }
+  button:hover:not(:disabled) {
+    background-color: #00336a;
+  }
+  button:disabled {
+    background-color: #999;
+    cursor: not-allowed;
+  }
+  .msg {
+    font-weight: 600;
+    margin-top: 1rem;
+    min-height: 1.5rem;
+  }
+  @media(max-width: 600px) {
+    table, th, td {
+      font-size: 0.9rem;
+    }
+    select, button, input {
+      font-size: 0.9rem;
+    }
+  }
+</style>
+</head>
+<body>
+  <h1>Reserva de Salas de Vídeo</h1>
+  <div class="container" role="main">
+    <table aria-label="Tabela de horários para reserva">
+      <thead>
+        <tr>
+          <th>Horário</th>
+          <th>Sala 1</th>
+          <th>Sala 9</th>
+        </tr>
+      </thead>
+      <tbody id="agendaBody">
+        <!-- Linhas geradas por JavaScript -->
+      </tbody>
+    </table>
+
+    <form id="formReserva" aria-label="Formulário de reserva de sala">
+      <label for="dataInput">Selecione a Data:</label>
+      <input type="date" id="dataInput" required aria-required="true" />
+
+      <label for="nomeInput">Nome do Reservante:</label>
+      <input type="text" id="nomeInput" placeholder="Seu nome" required aria-required="true" />
+
+      <label for="salaSelect">Selecione a Sala:</label>
+      <select id="salaSelect" required>
+        <option value="Sala 1">Sala 1</option>
+        <option value="Sala 9">Sala 9</option>
+      </select>
+
+      <label for="horarioSelect">Selecione o Horário:</label>
+      <select id="horarioSelect" required>
+        <!-- Opções geradas por JavaScript -->
+      </select>
+
+      <button id="btnReservar" type="submit">Reservar</button>
+    </form>
+
+    <div class="msg" id="msgStatus" aria-live="polite"></div>
+
+    <!-- Relação de reservas -->
+    <h2 style="margin-top: 2rem;">Relação de Reservas</h2>
+    <table aria-label="Relação de reservas existentes">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Horário</th>
+          <th>Sala</th>
+          <th>Reservado por</th>
+        </tr>
+      </thead>
+      <tbody id="relacaoReservasBody">
+        <!-- Populado via JavaScript -->
+      </tbody>
+    </table>
+  </div>
+
+<script>
+  (function() {
+    const horarios = [
+      { id: 'h1', label: '07:00 - 08:00' },
+      { id: 'h2', label: '08:00 - 09:00' },
+      { id: 'h3', label: '09:15 - 10:15' },
+      { id: 'h4', label: '10:15 - 11:15' },
+      { id: 'h5', label: '11:15 - 12:15' },
+      { id: 'h6', label: '13:00 - 14:00' },
+      { id: 'h7', label: '14:00 - 15:00' },
+      { id: 'h8', label: '15:15 - 16:15' }
+    ];
+    const salas = ['Sala 1', 'Sala 9'];
+
+    const agendaBody = document.getElementById('agendaBody');
+    const dataInput = document.getElementById('dataInput');
+    const salaSelect = document.getElementById('salaSelect');
+    const horarioSelect = document.getElementById('horarioSelect');
+    const btnReservar = document.getElementById('btnReservar');
+    const msgStatus = document.getElementById('msgStatus');
+    const nomeInput = document.getElementById('nomeInput');
+    const formReserva = document.getElementById('formReserva');
+    const relacaoReservasBody = document.getElementById('relacaoReservasBody');
+
+    const STORAGE_KEY = 'reservasSalaVideoComData';
+    let reservas = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+    function salvarReservas() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(reservas));
+    }
+
+    function estaReservado(data, sala, horarioId) {
+      return reservas[data] && reservas[data][sala] && reservas[data][sala][horarioId];
+    }
+
+    function getNomeReservante(data, sala, horarioId) {
+      return reservas[data]?.[sala]?.[horarioId] || '';
+    }
+
+    function reservar(data, sala, horarioId, nome) {
+      if (!reservas[data]) reservas[data] = {};
+      if (!reservas[data][sala]) reservas[data][sala] = {};
+      if (estaReservado(data, sala, horarioId)) return false;
+      reservas[data][sala][horarioId] = nome;
+      salvarReservas();
+      return true;
+    }
+
+    function cancelarReserva(data, sala, horarioId) {
+      if (estaReservado(data, sala, horarioId)) {
+        delete reservas[data][sala][horarioId];
+        if (Object.keys(reservas[data][sala]).length === 0) delete reservas[data][sala];
+        if (Object.keys(reservas[data]).length === 0) delete reservas[data];
+        salvarReservas();
+        return true;
+      }
+      return false;
+    }
+
+    function preencherTabela(data) {
+      agendaBody.innerHTML = '';
+      horarios.forEach(horario => {
+        const tr = document.createElement('tr');
+        const tdHorario = document.createElement('td');
+        tdHorario.textContent = horario.label;
+        tr.appendChild(tdHorario);
+
+        salas.forEach(sala => {
+          const td = document.createElement('td');
+          if (estaReservado(data, sala, horario.id)) {
+            td.classList.add('reservado');
+            const nome = getNomeReservante(data, sala, horario.id);
+            td.title = `Reservado por ${nome}`;
+            td.textContent = `Reservado: ${nome}`;
+            const btnCancelar = document.createElement('button');
+            btnCancelar.textContent = 'Cancelar';
+            btnCancelar.className = 'cancelar-btn';
+            btnCancelar.addEventListener('click', e => {
+              e.stopPropagation();
+              if (confirm(`Cancelar reserva da ${sala}, ${horario.label} em ${data}?`)) {
+                cancelarReserva(data, sala, horario.id);
+                preencherTabela(data);
+                atualizarRelacaoReservas();
+                msgStatus.textContent = 'Reserva cancelada com sucesso.';
+                msgStatus.style.color = '#155724';
+                atualizarBotao();
+              }
+            });
+            td.appendChild(btnCancelar);
+          } else {
+            td.classList.add('livre');
+            td.textContent = 'Livre';
+            td.setAttribute('tabindex', '0');
+            td.setAttribute('role', 'button');
+            td.addEventListener('click', () => {
+              salaSelect.value = sala;
+              horarioSelect.value = horario.id;
+              nomeInput.focus();
+              msgStatus.textContent = '';
+              atualizarBotao();
+            });
+            td.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                td.click();
+              }
+            });
+          }
+          tr.appendChild(td);
+        });
+
+        agendaBody.appendChild(tr);
+      });
+    }
+
+    function atualizarRelacaoReservas() {
+      relacaoReservasBody.innerHTML = '';
+      const datasOrdenadas = Object.keys(reservas).sort();
+
+      datasOrdenadas.forEach(data => {
+        salas.forEach(sala => {
+          const horariosSala = reservas[data][sala];
+          if (horariosSala) {
+            Object.entries(horariosSala).forEach(([horarioId, nome]) => {
+              const tr = document.createElement('tr');
+              const horarioLabel = horarios.find(h => h.id === horarioId)?.label || horarioId;
+              tr.innerHTML = `
+                <td>${data}</td>
+                <td>${horarioLabel}</td>
+                <td>${sala}</td>
+                <td>${nome}</td>
+              `;
+              relacaoReservasBody.appendChild(tr);
+            });
+          }
+        });
+      });
+    }
+
+    function preencherSelectHorarios() {
+      horarioSelect.innerHTML = '';
+      horarios.forEach(h => {
+        const option = document.createElement('option');
+        option.value = h.id;
+        option.textContent = h.label;
+        horarioSelect.appendChild(option);
+      });
+    }
+
+    function atualizarBotao() {
+      const data = dataInput.value;
+      const sala = salaSelect.value;
+      const horarioId = horarioSelect.value;
+      btnReservar.disabled = !data || !nomeInput.value.trim() || estaReservado(data, sala, horarioId);
+    }
+
+    function setMinDate() {
+      const hoje = new Date();
+      const yyyy = hoje.getFullYear();
+      const mm = String(hoje.getMonth() + 1).padStart(2, '0');
+      const dd = String(hoje.getDate()).padStart(2, '0');
+      dataInput.min = `${yyyy}-${mm}-${dd}`;
+      if (!dataInput.value) {
+        dataInput.value = `${yyyy}-${mm}-${dd}`;
+      }
+    }
+
+    dataInput.addEventListener('change', () => {
+      preencherTabela(dataInput.value);
+      atualizarBotao();
+      msgStatus.textContent = '';
+    });
+
+    salaSelect.addEventListener('change', atualizarBotao);
+    horarioSelect.addEventListener('change', atualizarBotao);
+    nomeInput.addEventListener('input', atualizarBotao);
+
+    formReserva.addEventListener('submit', e => {
+      e.preventDefault();
+      const data = dataInput.value;
+      const sala = salaSelect.value;
+      const horarioId = horarioSelect.value;
+      const nome = nomeInput.value.trim();
+
+      if (!data || nome === '') return;
+
+      if (estaReservado(data, sala, horarioId)) {
+        msgStatus.textContent = 'Este horário já está reservado.';
+        msgStatus.style.color = '#dc3545';
+        return;
+      }
+
+      if (reservar(data, sala, horarioId, nome)) {
+        msgStatus.textContent = 'Reserva realizada com sucesso!';
+        msgStatus.style.color = '#155724';
+        preencherTabela(data);
+        atualizarRelacaoReservas();
+        formReserva.reset();
+        setMinDate();
+        atualizarBotao();
+      }
+    });
+
+    // Inicialização
+    preencherSelectHorarios();
+    setMinDate();
+    preencherTabela(dataInput.value);
+    atualizarRelacaoReservas();
+    atualizarBotao();
+  })();
+</script>
+
+</body>
+</html>
